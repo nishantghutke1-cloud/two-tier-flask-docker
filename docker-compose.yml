@@ -1,40 +1,39 @@
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:latest
     container_name: mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-devops}
-      MYSQL_USER: ${MYSQL_USER:-admin}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-admin}
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: devops
     volumes:
-      - mysql-data:/var/lib/mysql
-      - ./message.sql:/docker-entrypoint-initdb.d/message.sql
+      - my-volume:/var/lib/mysql
     networks:
-      - twotier
+      - twotierapp
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -proot"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+    restart: always
 
   flask-app:
     build: .
-    image: trainwithshubham/two-tier-flask-app:latest
+    image: two-tier-flask-app:latest
     container_name: flask-app
     ports:
       - "5000:5000"
     environment:
       MYSQL_HOST: mysql
-      MYSQL_USER: ${MYSQL_USER:-admin}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-admin}
-      MYSQL_DB: ${MYSQL_DATABASE:-devops}
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DATABASE: devops
+      MYSQL_DB: devops
     depends_on:
       mysql:
         condition: service_healthy
     networks:
-      - twotier
+      - twotierapp
     restart: always
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
@@ -44,7 +43,9 @@ services:
       start_period: 30s
 
 volumes:
-  mysql-data:
+  my-volume:
+    external: true
 
 networks:
-  twotier:
+  twotierapp:
+    external: true
